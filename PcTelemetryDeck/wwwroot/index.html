@@ -170,6 +170,11 @@
   .bar-fill.warn{ background:linear-gradient(90deg, var(--amber), var(--pink)); }
   .bar-fill.hot{ background:linear-gradient(90deg, var(--red), var(--pink)); }
   .big-line{ display:flex; align-items:baseline; gap:8px; }
+  .ram-line{ justify-content:space-between; }
+  .ram-amount{
+    font-size:clamp(14px, 4vmin, 18px); font-weight:800; line-height:1;
+    color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap;
+  }
 
   /* ---------- red ---------- */
   .net-line{ display:flex; align-items:baseline; gap:7px; font-size:13px; }
@@ -367,10 +372,10 @@
   </section>
 
   <section class="card" data-mod="ram">
-    <div class="card-head"><span>RAM FÍSICA</span><span id="ramText" class="tag off">-- / -- GB</span></div>
-    <div class="big-line">
+    <div class="card-head"><span>RAM FÍSICA</span><span id="ramSpeed" class="tag off">-- MHz</span></div>
+    <div class="big-line ram-line">
+      <span id="ramText" class="ram-amount">-- / -- GB</span>
       <span id="ramPct" class="big" style="color:var(--cyan)">--</span>
-      <span class="sub">en uso</span>
     </div>
     <div class="bar"><div id="ramBar" class="bar-fill"></div></div>
   </section>
@@ -432,7 +437,7 @@ const MODS = [
   { id:'cpu', name:'CPU',  desc:'Carga, temperatura y frecuencia' },
   { id:'gpu', name:'GPU',  desc:'Carga, temperatura y VRAM %' },
   { id:'fps', name:'FPS',  desc:'RTSS: FPS, frame time y gráfica' },
-  { id:'ram', name:'RAM',  desc:'Memoria física en uso' },
+  { id:'ram', name:'RAM',  desc:'Uso, total y velocidad' },
   { id:'net', name:'RED',  desc:'Descarga y subida' }
 ];
 const ALL = MODS.map(m => m.id);
@@ -780,8 +785,11 @@ function renderAll(){
 
     $('ramPct').textContent = ok ? Math.round(pct) + '%' : '--';
     setPctWhite('ramPct');
-    $('ramText').textContent = ok ? used.toFixed(1) + ' / ' + total.toFixed(1) + ' GB' : '-- / -- GB';
-    $('ramText').classList.toggle('off', !ok);
+    $('ramText').textContent = ok ? used.toFixed(1) + ' / ' + Math.round(total) + ' GB' : '-- / -- GB';
+
+    const mhz = hw && isNum(hw.ramMhz) ? hw.ramMhz : 0;
+    $('ramSpeed').textContent = mhz > 0 ? Math.round(mhz) + ' MHz' : '-- MHz';
+    $('ramSpeed').classList.toggle('off', !(mhz > 0));
     $('ramBar').style.width = pct + '%';
     $('ramBar').classList.remove('warn', 'hot');
     if (pct >= 90) $('ramBar').classList.add('hot');

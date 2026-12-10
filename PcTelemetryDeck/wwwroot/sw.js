@@ -2,7 +2,7 @@
    Permite instalar el panel en el móvil y abrirlo sin conexión (última copia).
    El WebSocket (/ws) nunca se cachea. */
 
-const CACHE = 'pctd-v3';
+const CACHE = 'pctd-v4';
 const ASSETS = [
   '/',
   '/index.html',

@@ -104,6 +104,7 @@ public sealed class HardwareReader : IDisposable
         // Total de RAM física real del sistema (coincide con Administrador de tareas)
         float ramTotal = 0, ramUsed = 0, ramAvailable = 0;
         float virtualTotal = 0, virtualUsed = 0;
+        float ramMhz = RamSpeedMhz();
         try
         {
             var status = new MemoryStatusEx { Length = (uint)Marshal.SizeOf<MemoryStatusEx>() };
@@ -129,6 +130,7 @@ public sealed class HardwareReader : IDisposable
             Round(vramTotal, 0),
             Round(ramUsed, 2),
             Round(ramTotal, 1),
+            Round(ramMhz, 0),
             Round(virtualUsed, 2),
             Round(virtualTotal, 1),
             Round(netDown / 1024f, 1),
@@ -220,6 +222,66 @@ public sealed class HardwareReader : IDisposable
         return values.Count > 0 ? values.Max() : 0;
     }
 
+    // -----------------------------------------------------------------------
+    //  Velocidad de la RAM (SMBIOS, tabla tipo 17). Se lee una sola vez.
+    // -----------------------------------------------------------------------
+
+    private const uint FirmwareTableProviderSignature = 0x52534D42; // 'RSMB'
+    private static float? _ramSpeed;
+
+    private static float RamSpeedMhz()
+    {
+        if (_ramSpeed.HasValue) return _ramSpeed.Value;
+
+        float best = 0;
+        try
+        {
+            foreach (int speed in SmbiosMemorySpeeds())
+                if (speed > best) best = speed;
+        }
+        catch { /* sin SMBIOS: se queda a 0 y la web muestra -- */ }
+
+        _ramSpeed = best;
+        return best;
+    }
+
+    private static IEnumerable<int> SmbiosMemorySpeeds()
+    {
+        uint size = GetSystemFirmwareTable(FirmwareTableProviderSignature, 0, null, 0);
+        if (size == 0 || size > 4 * 1024 * 1024) yield break;
+
+        var buffer = new byte[size];
+        if (GetSystemFirmwareTable(FirmwareTableProviderSignature, 0, buffer, size) != size) yield break;
+
+        // RawSMBIOSData: 4 bytes de cabecera + 4 bytes con el tamaño de la tabla.
+        int length = BitConverter.ToInt32(buffer, 4);
+        int end = Math.Min(buffer.Length, 8 + Math.Max(0, length));
+        int i = 8;
+
+        while (i + 4 <= end)
+        {
+            byte type = buffer[i];
+            byte len = buffer[i + 1];
+            if (len < 4) break;
+
+            // Tipo 17 = Memory Device.
+            if (type == 17 && len >= 0x17)
+            {
+                ushort speed = BitConverter.ToUInt16(buffer, i + 0x15);
+                // SMBIOS 3.3+: velocidad configurada (manda sobre la nominal).
+                ushort configured = len >= 0x22 ? BitConverter.ToUInt16(buffer, i + 0x20) : (ushort)0;
+
+                int value = configured is > 0 and not 0xFFFF ? configured : speed;
+                if (value is > 0 and not 0xFFFF) yield return value;
+            }
+
+            // Saltar las cadenas hasta el doble cero.
+            int p = i + len;
+            while (p + 1 < end && !(buffer[p] == 0 && buffer[p + 1] == 0)) p++;
+            i = p + 2;
+        }
+    }
+
     private static bool IsVirtualAdapter(string name) =>
         name.Contains("Virtual", StringComparison.OrdinalIgnoreCase) ||
         name.Contains("Loopback", StringComparison.OrdinalIgnoreCase) ||
@@ -255,15 +317,18 @@ public sealed class HardwareReader : IDisposable
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GlobalMemoryStatusEx(ref MemoryStatusEx buffer);
 
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern uint GetSystemFirmwareTable(uint provider, uint tableId, byte[]? buffer, uint size);
+
     public void Dispose() => _computer.Close();
 }
 
 public record HardwareSnapshot(
     float CpuLoad, float CpuTemp, float CpuClock,
     float GpuLoad, float GpuTemp, float VramUsed, float VramTotal,
-    float RamUsed, float RamTotal,
+    float RamUsed, float RamTotal, float RamMhz,
     float VirtualUsed, float VirtualTotal,
     float NetDownKBs, float NetUpKBs)
 {
-    public static readonly HardwareSnapshot Empty = new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    public static readonly HardwareSnapshot Empty = new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 }
