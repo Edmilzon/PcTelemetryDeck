@@ -61,12 +61,20 @@ Al abrirlo pedirá administrador otra vez: es necesario para los sensores.
 
 ## Ajustes desde el móvil
 
-- **⚙**: muestra u oculta CPU, GPU, FPS, RAM y RED. La selección queda guardada
-  en `localStorage` de ese móvil, así que cada dispositivo puede tener la suya.
-- **⛶**: pantalla completa.
+- **Píldora de conexión** (arriba a la derecha, `CONECTADO`): al tocarla se abre
+  un menú con el servidor, el estado del enlace, la hora de la última lectura y
+  dos botones: **⚙ CONFIG** y **⛶ PANTALLA**.
+- **⚙ CONFIG**: muestra u oculta CPU, GPU, FPS, RAM, memoria virtual y RED. La
+  selección queda guardada en `localStorage` de ese móvil, así que cada
+  dispositivo puede tener la suya. También se abre con triple toque en la esquina
+  superior izquierda.
+- **⛶ PANTALLA**: pantalla completa.
 - **AWAKE**: evita que se apague la pantalla. El navegador solo lo permite en
   **HTTPS o localhost**; en `http://192.168...` el botón aparece como `AWAKE ✕`.
   Alternativa: subir el tiempo de bloqueo de pantalla en Ajustes del móvil.
+
+En el móvil el panel usa dos columnas: CPU y GPU arriba, la gráfica de FPS a
+ancho completo y las barras debajo.
 
 ## FPS (RTSS)
 

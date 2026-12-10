@@ -9,6 +9,7 @@
 
     <AssemblyName>PcTelemetryDeck</AssemblyName>
     <RootNamespace>PcTelemetryDeck</RootNamespace>
+    <ApplicationIcon>icon.ico</ApplicationIcon>
     <Version>1.1.0</Version>
     <Product>PC Telemetry Deck</Product>
     <AssemblyTitle>PC Telemetry Deck</AssemblyTitle>
@@ -22,6 +23,9 @@
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <PublishTrimmed>false</PublishTrimmed>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+
+    <!-- dotnet publish -c Release deja el .exe en dist\ -->
+    <PublishDir>$(MSBuildProjectDirectory)\dist\</PublishDir>
 
     <!-- La carpeta de publicacion no debe entrar como contenido del proyecto -->
     <DefaultItemExcludes>$(DefaultItemExcludes);dist\**</DefaultItemExcludes>

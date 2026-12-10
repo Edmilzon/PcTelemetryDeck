@@ -37,13 +37,52 @@
     padding:6px 10px; background:var(--card); border:1px solid var(--border);
     border-radius:20px; font-size:11px; font-weight:700;
     box-shadow:0 4px 20px rgba(0,0,0,.4);
-    pointer-events:none; transition:opacity .3s, transform .3s;
+    cursor:pointer; -webkit-tap-highlight-color:transparent;
+    transition:opacity .3s, transform .3s, border-color .2s;
   }
+  .conn-float:active{ transform:scale(.97); }
+  .conn-float[aria-expanded="true"]{ border-color:var(--cyan); }
   .conn-float.hidden{ opacity:0; transform:translateY(-8px); pointer-events:none; }
   .conn-float .dot{ width:8px; height:8px; box-shadow:0 0 6px currentColor; }
   .conn-float .dot.ok{ background:var(--green); box-shadow:0 0 8px var(--green); }
   .conn-float .dot.warn{ background:var(--amber); box-shadow:0 0 8px var(--amber); }
   .conn-float .dot.bad{ background:var(--red); box-shadow:0 0 8px var(--red); }
+  .conn-float .caret{ font-size:9px; color:var(--muted); margin-left:1px; }
+
+  /* ---------- menú del flotante: estado, config y pantalla completa ---------- */
+  .conn-menu{
+    position:fixed; top:44px; right:10px; z-index:150;
+    width:min(264px, calc(100vw - 20px));
+    display:none; flex-direction:column; gap:8px; padding:11px;
+    background:#0c111b; border:1px solid var(--border); border-radius:14px;
+    box-shadow:0 18px 44px rgba(0,0,0,.6);
+    animation:menu-in .16s ease-out;
+  }
+  .conn-menu.open{ display:flex; }
+  @keyframes menu-in{ from{ opacity:0; transform:translateY(-6px); } to{ opacity:1; transform:none; } }
+  .conn-row{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    font-size:11px; color:var(--muted); letter-spacing:.6px; text-transform:uppercase;
+  }
+  .conn-row b{
+    color:var(--text); font-size:12px; font-weight:800; letter-spacing:0;
+    text-transform:none; font-variant-numeric:tabular-nums;
+    max-width:62%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .conn-actions{ display:flex; gap:8px; margin-top:2px; }
+  .conn-actions .btn{ flex:1; min-height:40px; padding:0 10px; font-size:11px; }
+
+  /* ---------- botones ---------- */
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    min-height:40px; padding:0 14px; border-radius:10px;
+    background:#141c2b; border:1px solid var(--border); color:var(--text);
+    font:inherit; font-size:12px; font-weight:800; letter-spacing:.5px;
+    cursor:pointer; -webkit-appearance:none; appearance:none;
+    transition:background .15s, border-color .15s, transform .1s;
+  }
+  .btn:active{ transform:scale(.97); background:#1a2436; }
+  .btn.accent{ border-color:rgba(0,240,255,.45); color:var(--cyan); background:rgba(0,240,255,.10); }
 
   /* ---------- rejilla - ocupa todo el espacio ---------- */
   main{
@@ -189,9 +228,42 @@
     opacity:0; background:transparent;
   }
 
-  /* ---------- pantallas pequeñas / horizontales ---------- */
-  @media (max-width:420px){
-    main{ grid-template-columns:1fr; }
+  /* ---------- primero el móvil: dos columnas compactas ---------- */
+  @media (max-width:600px){
+    body{
+      padding:calc(6px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right))
+              calc(6px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left));
+    }
+    main{
+      grid-template-columns:repeat(2, minmax(0, 1fr));
+      grid-auto-rows:minmax(124px, 1fr);
+      align-content:stretch; gap:8px;
+      padding-top:30px; /* deja sitio a la píldora de conexión */
+    }
+    .card{ padding:10px; gap:6px; border-radius:12px; }
+    .card-head{ font-size:10px; letter-spacing:1px; }
+    .gauge{ width:min(122px, 33vw); height:min(122px, 33vw); }
+    .gauge circle{ stroke-width:11; }
+    .big{ font-size:clamp(18px, 5.8vw, 25px); }
+    .sub{ font-size:11px; }
+    .tag{ font-size:9px; padding:1px 6px; max-width:54%; }
+    /* la gráfica de FPS y la red necesitan el ancho completo */
+    .card[data-mod="fps"]{ grid-column:span 2; }
+    .card[data-mod="net"]{
+      grid-column:span 2; align-self:start;
+      display:grid; grid-template-columns:1fr 1fr; gap:4px 12px;
+    }
+    .card[data-mod="net"] .card-head{ grid-column:span 2; }
+    .fps{ font-size:clamp(30px, 10vw, 42px); }
+    canvas{ height:auto; flex:1 1 auto; min-height:52px; }
+    .net-line b{ font-size:clamp(15px, 4.6vw, 18px); }
+    .sheet-panel{ max-height:92dvh; }
+  }
+  @media (max-width:360px){
+    main{ gap:6px; }
+    .card{ padding:9px; }
+    .gauge{ width:min(104px, 30vw); height:min(104px, 30vw); }
+    .big{ font-size:17px; }
   }
   @media (max-height:520px) and (orientation:landscape){
     .gauge{ width:106px; height:106px; }
@@ -210,9 +282,22 @@
 <body>
 
 <!-- Conexión flotante solo punto -->
-<div id="connFloat" class="conn-float hidden">
+<div id="connFloat" class="conn-float hidden" role="button" tabindex="0"
+     aria-haspopup="menu" aria-controls="connMenu" aria-expanded="false"
+     aria-label="Estado de la conexión y ajustes">
   <span id="floatDot" class="dot"></span>
   <span id="floatText">—</span>
+  <span class="caret" aria-hidden="true">▾</span>
+</div>
+
+<div id="connMenu" class="conn-menu" role="menu" aria-label="Estado y ajustes">
+  <div class="conn-row"><span>Servidor</span><b id="menuHost">--</b></div>
+  <div class="conn-row"><span>Enlace</span><b id="menuState">—</b></div>
+  <div class="conn-row"><span>Última lectura</span><b id="menuLast">--:--:--</b></div>
+  <div class="conn-actions">
+    <button class="btn accent" id="menuCfg" type="button" role="menuitem">⚙ CONFIG</button>
+    <button class="btn" id="menuFs" type="button" role="menuitem">⛶ PANTALLA</button>
+  </div>
 </div>
 
 <!-- Trigger invisible para ajustes (triple tap esquina sup. izq.) -->
@@ -432,14 +517,62 @@ function setPctWhite(id){
 const floatEl = $('connFloat');
 const floatDot = $('floatDot');
 const floatText = $('floatText');
+const menuEl = $('connMenu');
+let menuOpen = false;
 
 function setFloatStatus(kind, text){
   floatDot.className = 'dot' + (kind === 'ok' ? ' ok' : kind === 'warn' ? ' warn' : ' bad');
   floatText.textContent = text;
+  $('menuState').textContent = text;
   floatEl.classList.remove('hidden');
   clearTimeout(floatEl.hideTimer);
-  floatEl.hideTimer = setTimeout(() => floatEl.classList.add('hidden'), 3000);
+  // Solo se esconde estando conectado: si no, debe quedar el acceso al menú.
+  if (kind !== 'ok') return;
+  floatEl.hideTimer = setTimeout(() => { if (!menuOpen) floatEl.classList.add('hidden'); }, 3000);
 }
+
+/* ------------------------------------------------------------------ */
+/*  Menú del flotante: estado + configuraciones + pantalla completa    */
+/* ------------------------------------------------------------------ */
+function setMenuOpen(open){
+  menuOpen = open;
+  menuEl.classList.toggle('open', open);
+  floatEl.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (!open) return;
+
+  $('menuHost').textContent = location.host || '--';
+  $('menuState').textContent = connected ? 'CONECTADO' : 'SIN CONEXIÓN';
+  floatEl.classList.remove('hidden');
+}
+
+floatEl.addEventListener('click', () => setMenuOpen(!menuOpen));
+floatEl.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' || event.key === ' '){
+    event.preventDefault();
+    setMenuOpen(!menuOpen);
+  }
+});
+
+$('menuCfg').addEventListener('click', () => { setMenuOpen(false); openCfg(); });
+
+$('menuFs').addEventListener('click', async () => {
+  setMenuOpen(false);
+  try{
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch { /* iPhone no permite pantalla completa */ }
+});
+
+document.addEventListener('click', (event) => {
+  if (!menuOpen) return;
+  if (menuEl.contains(event.target) || floatEl.contains(event.target)) return;
+  setMenuOpen(false);
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && menuOpen) setMenuOpen(false);
+  if (event.key === 'Escape' && $('sheet').classList.contains('open')) closeCfg();
+});
 
 /* ------------------------------------------------------------------ */
 /*  Ajustes - triple tap en esquina sup. izq.                          */
@@ -668,6 +801,7 @@ function connect(){
 
     lastRx = Date.now();
     last = data;
+    $('menuLast').textContent = new Date().toLocaleTimeString('es-ES', { hour12: false });
 
     if (data.rtss && isNum(data.rtss.fps)){
       hist.push(data.rtss.fps > 0 ? data.rtss.fps : 0);

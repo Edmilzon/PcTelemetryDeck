@@ -62,8 +62,10 @@ public static class RtssReader
             if (entrySize < MinEntrySize || entrySize > 8192 || arraySize is 0 or > MaxEntries)
                 return new RtssSnapshot(0, 0, "IDLE");
 
-            long capacity = view.Capacity - 280;
-            if (arrayOffset < 32 || arrayOffset >= capacity) return new RtssSnapshot(0, 0, "IDLE");
+            // Los límites se comparan con el tamaño real del mapping: restar 280
+            // fuera del bucle descartaba la última entrada válida.
+            long capacity = view.Capacity;
+            if (arrayOffset < 32 || arrayOffset + 284 > capacity) return new RtssSnapshot(0, 0, "IDLE");
 
             GetWindowThreadProcessId(GetForegroundWindow(), out uint foregroundPid);
             uint nowTick = unchecked((uint)Environment.TickCount);
