@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<meta name="theme-color" content="#07090e" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<link rel="manifest" href="/manifest.json" />
+<link rel="apple-touch-icon" href="/icon-192.png" />
+<link rel="icon" href="/favicon.png" type="image/png" sizes="192x192" />
+<title>PC Telemetry Deck</title>
+<style>
+  :root{
+    --bg:#07090e; --card:#0f1420; --card-top:#111827; --border:#1c2536;
+    --cyan:#00f0ff; --pink:#ff2a6d; --green:#05ffa1; --amber:#ffb800; --red:#ff3355;
+    --text:#e6edf7; --muted:#6b7a90; --gap:10px; --radius:14px;
+  }
+  *{ box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  html,body{ height:100%; }
+  body{
+    background:radial-gradient(1100px 520px at 50% -12%, #0e1728 0%, var(--bg) 62%);
+    color:var(--text);
+    font-family:'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+    display:flex; flex-direction:column;
+    overflow:hidden; user-select:none;
+    padding:calc(var(--gap) + env(safe-area-inset-top)) calc(var(--gap) + env(safe-area-inset-right))
+            calc(var(--gap) + env(safe-area-inset-bottom)) calc(var(--gap) + env(safe-area-inset-left));
+  }
+
+  /* ---------- conexión flotante (solo punto, se esconde) ---------- */
+  .conn-float{
+    position:fixed; top:10px; right:10px; z-index:100;
+    display:flex; align-items:center; gap:6px;
+    padding:6px 10px; background:var(--card); border:1px solid var(--border);
+    border-radius:20px; font-size:11px; font-weight:700;
+    box-shadow:0 4px 20px rgba(0,0,0,.4);
+    pointer-events:none; transition:opacity .3s, transform .3s;
+  }
+  .conn-float.hidden{ opacity:0; transform:translateY(-8px); pointer-events:none; }
+  .conn-float .dot{ width:8px; height:8px; box-shadow:0 0 6px currentColor; }
+  .conn-float .dot.ok{ background:var(--green); box-shadow:0 0 8px var(--green); }
+  .conn-float .dot.warn{ background:var(--amber); box-shadow:0 0 8px var(--amber); }
+  .conn-float .dot.bad{ background:var(--red); box-shadow:0 0 8px var(--red); }
+
+  /* ---------- rejilla - ocupa todo el espacio ---------- */
+  main{
+    flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain;
+    display:grid; gap:var(--gap); align-content:start;
+    grid-template-columns:repeat(auto-fit, minmax(224px, 1fr));
+    grid-auto-rows:1fr;
+    -ms-overflow-style:none; scrollbar-width:thin;
+  }
+  main::-webkit-scrollbar{ width:8px; }
+  main::-webkit-scrollbar-thumb{ background:#1e2739; border-radius:8px; }
+  .card{
+    background:linear-gradient(180deg, var(--card-top), var(--card));
+    border:1px solid var(--border); border-radius:var(--radius); padding:12px;
+    display:flex; flex-direction:column; justify-content:space-between; gap:8px;
+    position:relative; min-width:0; min-height:0;
+    box-shadow:inset 0 0 34px rgba(0,240,255,.03), 0 8px 22px rgba(0,0,0,.35);
+    transition:box-shadow .3s, border-color .3s;
+  }
+  .card[hidden]{ display:none; }
+  .card-head{
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+    font-size:11px; letter-spacing:1.4px; color:var(--muted); text-transform:uppercase;
+  }
+  .tag{
+    font-size:10px; letter-spacing:.5px; padding:2px 8px; border-radius:5px;
+    background:rgba(0,240,255,.10); color:var(--cyan);
+    border:1px solid rgba(0,240,255,.28);
+    max-width:62%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    text-transform:none; letter-spacing:0;
+  }
+  .tag.green{ background:rgba(5,255,161,.10); color:var(--green); border-color:rgba(5,255,161,.3); }
+  .tag.off{ background:rgba(107,122,144,.10); color:var(--muted); border-color:rgba(107,122,144,.25); }
+
+  /* ---------- medidores ---------- */
+  .gauge{ position:relative; width:148px; height:148px; margin:auto; }
+  .gauge svg{ width:100%; height:100%; transform:rotate(-90deg); }
+  .gauge circle{ fill:none; stroke-width:10; stroke-linecap:round; }
+  .ring-bg{ stroke:#1a2234; }
+  .ring-val{ stroke-dashoffset:339.292; transition:stroke-dashoffset .35s ease, stroke .35s; }
+  .gauge-c{
+    position:absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:2px;
+  }
+  .big{ font-size:clamp(20px, 6vmin, 28px); font-weight:800; line-height:1; font-variant-numeric:tabular-nums; }
+  .sub{ font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+
+  /* Temperature glow effects */
+  .gauge.hot .ring-val{ stroke:var(--red); filter:drop-shadow(0 0 8px var(--red)); }
+  .gauge.warm .ring-val{ stroke:var(--amber); filter:drop-shadow(0 0 8px var(--amber)); }
+  .gauge.cool .ring-val{ filter:drop-shadow(0 0 6px var(--cyan)); }
+  .gpu-gauge.hot .ring-val{ stroke:var(--red); filter:drop-shadow(0 0 8px var(--red)); }
+  .gpu-gauge.warm .ring-val{ stroke:var(--amber); filter:drop-shadow(0 0 8px var(--amber)); }
+  .gpu-gauge.cool .ring-val{ filter:drop-shadow(0 0 6px var(--pink)); }
+
+  .temp-label{
+    font-size:11px; font-weight:700; letter-spacing:.5px;
+    padding:2px 8px; border-radius:5px;
+    background:rgba(0,0,0,.4); border:1px solid transparent;
+    transition:all .3s;
+  }
+  .temp-label.hot{ background:rgba(255,51,85,.2); border-color:var(--red); color:var(--red); box-shadow:0 0 8px rgba(255,51,85,.3); }
+  .temp-label.warm{ background:rgba(255,184,0,.2); border-color:var(--amber); color:var(--amber); box-shadow:0 0 8px rgba(255,184,0,.3); }
+  .temp-label.cool{ background:rgba(5,255,161,.15); border-color:var(--green); color:var(--green); }
+
+  /* ---------- fps ---------- */
+  .fps-line{ display:flex; align-items:baseline; justify-content:space-between; gap:6px; }
+  .fps{
+    font-size:clamp(30px, 9vmin, 46px); font-weight:900; line-height:1;
+    color:var(--green); text-shadow:0 0 18px rgba(5,255,161,.35); font-variant-numeric:tabular-nums;
+  }
+  .fps.low{ color:var(--red); text-shadow:0 0 18px rgba(255,51,85,.35); }
+  .fps.mid{ color:var(--amber); text-shadow:0 0 18px rgba(255,184,0,.35); }
+  canvas{ width:100%; height:70px; display:block; background:#0a0e17; border-radius:8px; border:1px solid #161d2d; }
+
+  /* ---------- barras ---------- */
+  .bar{ width:100%; height:9px; background:#1a2234; border-radius:99px; overflow:hidden; }
+  .bar-fill{
+    height:100%; width:0%; border-radius:99px;
+    background:linear-gradient(90deg, var(--cyan), var(--pink));
+    transition:width .35s ease;
+  }
+  .bar-fill.warn{ background:linear-gradient(90deg, var(--amber), var(--pink)); }
+  .bar-fill.hot{ background:linear-gradient(90deg, var(--red), var(--pink)); }
+  .big-line{ display:flex; align-items:baseline; gap:8px; }
+
+  /* ---------- red ---------- */
+  .net-line{ display:flex; align-items:baseline; gap:7px; font-size:13px; }
+  .net-line b{ font-size:clamp(16px, 4.4vmin, 20px); font-weight:800; font-variant-numeric:tabular-nums; }
+  .net-line .lbl{ margin-left:auto; font-size:10px; color:var(--muted); letter-spacing:1px; text-transform:uppercase; }
+  .arw{ font-size:12px; }
+
+  /* ---------- estado vacío ---------- */
+  .empty{
+    flex:1; display:none; flex-direction:column; align-items:center; justify-content:center;
+    gap:10px; color:var(--muted); font-size:13px; text-align:center; padding:24px;
+  }
+  .empty[hidden]{ display:none; }
+  body.all-hidden .empty{ display:flex; }
+
+  /* ---------- hoja de ajustes (triple tap o long press para abrir) ---------- */
+  .sheet{
+    position:fixed; inset:0; z-index:50; display:none; align-items:flex-end;
+    background:rgba(3,5,9,.72); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+  }
+  .sheet.open{ display:flex; }
+  .sheet-panel{
+    width:100%; max-height:88dvh; overflow:auto;
+    background:#0c111b; border-top:1px solid var(--border);
+    border-radius:20px 20px 0 0; padding:16px 16px calc(16px + env(safe-area-inset-bottom));
+    display:flex; flex-direction:column; gap:10px;
+    animation:sheet-in .18s ease-out;
+  }
+  @keyframes sheet-in{ from{ transform:translateY(14px); opacity:.5; } to{ transform:none; opacity:1; } }
+  .sheet-head{ display:flex; align-items:center; justify-content:space-between; }
+  .sheet-head b{ font-size:13px; letter-spacing:1.6px; }
+  .sheet-hint{ font-size:11px; color:var(--muted); line-height:1.5; }
+  .sw{
+    display:flex; align-items:center; justify-content:space-between; gap:14px;
+    padding:11px 2px; border-bottom:1px solid #151c29; cursor:pointer;
+  }
+  .sw:last-of-type{ border-bottom:none; }
+  .sw b{ font-size:13px; font-weight:600; }
+  .sw small{ display:block; color:var(--muted); font-size:11px; margin-top:2px; }
+  .sw input{
+    appearance:none; -webkit-appearance:none; flex:0 0 auto; position:relative;
+    width:46px; height:27px; border-radius:99px; background:#1b2434;
+    border:1px solid #26314a; cursor:pointer; transition:background .15s, border-color .15s;
+  }
+  .sw input::after{
+    content:""; position:absolute; top:3px; left:3px; width:19px; height:19px;
+    border-radius:50%; background:#8fa2bd; transition:left .15s, background .15s;
+  }
+  .sw input:checked{ background:rgba(0,240,255,.22); border-color:var(--cyan); }
+  .sw input:checked::after{ left:22px; background:var(--cyan); box-shadow:0 0 10px var(--cyan); }
+  .sheet-actions{ display:flex; gap:8px; margin-top:6px; }
+  .sheet-actions .btn{ flex:1; min-height:42px; }
+  .sheet-actions .primary{ border-color:var(--cyan); color:#03181c; background:var(--cyan); }
+
+  /* ---------- trigger invisible para ajustes (esquina sup. izq.) ---------- */
+  .cfg-trigger{
+    position:fixed; top:0; left:0; width:40px; height:40px; z-index:200;
+    opacity:0; background:transparent;
+  }
+
+  /* ---------- pantallas pequeñas / horizontales ---------- */
+  @media (max-width:420px){
+    main{ grid-template-columns:1fr; }
+  }
+  @media (max-height:520px) and (orientation:landscape){
+    .gauge{ width:106px; height:106px; }
+    .big{ font-size:22px; }
+    .fps{ font-size:34px; }
+    canvas{ height:52px; }
+    .card{ padding:9px; gap:6px; }
+    .conn-float{ top:6px; right:6px; padding:4px 8px; font-size:10px; }
+  }
+  @media (min-width:900px){
+    .sheet{ align-items:center; justify-content:center; }
+    .sheet-panel{ max-width:430px; border:1px solid var(--border); border-radius:18px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Conexión flotante solo punto -->
+<div id="connFloat" class="conn-float hidden">
+  <span id="floatDot" class="dot"></span>
+  <span id="floatText">—</span>
+</div>
+
+<!-- Trigger invisible para ajustes (triple tap esquina sup. izq.) -->
+<div id="cfgTrigger" class="cfg-trigger" aria-label="Ajustes"></div>
+
+<main id="grid">
+
+  <section class="card" data-mod="cpu">
+    <div class="card-head"><span>CPU</span><span id="cpuClock" class="tag off">--</span></div>
+    <div class="gauge" id="cpuGauge">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <circle class="ring-bg" cx="60" cy="60" r="54"></circle>
+        <circle id="cpuRing" class="ring-val" stroke="var(--cyan)" cx="60" cy="60" r="54"></circle>
+      </svg>
+      <div class="gauge-c">
+        <span id="cpuLoad" class="big" style="color:var(--cyan)">--</span>
+        <span id="cpuTemp" class="sub temp-label">-- °C</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" data-mod="gpu">
+    <div class="card-head"><span>GPU</span><span id="gpuVramPct" class="tag off">--%</span></div>
+    <div class="gauge gpu-gauge" id="gpuGauge">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <circle class="ring-bg" cx="60" cy="60" r="54"></circle>
+        <circle id="gpuRing" class="ring-val" stroke="var(--pink)" cx="60" cy="60" r="54"></circle>
+      </svg>
+      <div class="gauge-c">
+        <span id="gpuLoad" class="big" style="color:var(--pink)">--</span>
+        <span id="gpuTemp" class="sub temp-label">-- °C</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" data-mod="fps">
+    <div class="card-head"><span>FPS · RTSS</span><span id="appTag" class="tag off">—</span></div>
+    <div class="fps-line">
+      <span id="fpsVal" class="fps">--</span>
+      <span id="ftVal" class="sub">-- ms</span>
+    </div>
+    <canvas id="fpsChart"></canvas>
+  </section>
+
+  <section class="card" data-mod="ram">
+    <div class="card-head"><span>RAM FÍSICA</span><span id="ramText" class="tag off">-- / -- GB</span></div>
+    <div class="big-line">
+      <span id="ramPct" class="big" style="color:var(--cyan)">--</span>
+      <span class="sub">en uso</span>
+    </div>
+    <div class="bar"><div id="ramBar" class="bar-fill"></div></div>
+  </section>
+
+  <section class="card" data-mod="vram">
+    <div class="card-head"><span>MEMORIA VIRTUAL</span><span id="virtText" class="tag off">-- / -- GB</span></div>
+    <div class="big-line">
+      <span id="virtPct" class="big" style="color:var(--amber)">--</span>
+      <span class="sub">page file</span>
+    </div>
+    <div class="bar"><div id="virtBar" class="bar-fill"></div></div>
+  </section>
+
+  <section class="card" data-mod="net">
+    <div class="card-head"><span>RED</span><span class="tag">LAN</span></div>
+    <div class="net-line"><span class="arw" style="color:var(--cyan)">▼</span><b id="netDown">--</b><span class="lbl">bajada</span></div>
+    <div class="net-line"><span class="arw" style="color:var(--amber)">▲</span><b id="netUp">--</b><span class="lbl">subida</span></div>
+  </section>
+
+</main>
+
+<div id="empty" class="empty" hidden>
+  <div style="font-size:28px">◫</div>
+  <div>No hay tarjetas visibles.<br />Pulsa <b>⚙</b> para elegir qué ver.</div>
+  <button class="btn accent" onclick="openCfg()">ELEGIR QUÉ VER</button>
+</div>
+
+<div id="sheet" class="sheet" onclick="if(event.target===this)closeCfg()">
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-label="Ajustes del panel">
+    <div class="sheet-head">
+      <b>QUÉ VER</b>
+      <button class="btn" onclick="closeCfg()" aria-label="Cerrar">✕</button>
+    </div>
+    <p class="sheet-hint">Elige las tarjetas del panel. La selección se guarda en este móvil.</p>
+    <div id="toggles"></div>
+    <div class="sheet-actions">
+      <button class="btn primary" onclick="showAll()">MOSTRAR TODO</button>
+      <button class="btn" onclick="resetCfg()">RESTABLECER</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+const $ = (id) => document.getElementById(id);
+const CIRC = 2 * Math.PI * 54;
+
+/* ------------------------------------------------------------------ */
+/*  Módulos visibles (se guarda en el móvil)                           */
+/* ------------------------------------------------------------------ */
+const MODS = [
+  { id:'cpu', name:'CPU',  desc:'Carga, temperatura y frecuencia' },
+  { id:'gpu', name:'GPU',  desc:'Carga, temperatura y VRAM %' },
+  { id:'fps', name:'FPS',  desc:'RTSS: FPS, frame time y gráfica' },
+  { id:'ram', name:'RAM',  desc:'Memoria física en uso' },
+  { id:'vram', name:'VIRT', desc:'Memoria virtual (page file)' },
+  { id:'net', name:'RED',  desc:'Descarga y subida' }
+];
+const ALL = MODS.map(m => m.id);
+const STORE_KEY = 'pctd.modules.v2';
+
+function loadVisible(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return new Set(ALL);
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return new Set(ALL);
+    return new Set(parsed.filter(id => ALL.includes(id)));
+  } catch { return new Set(ALL); }
+}
+function saveVisible(){
+  try { localStorage.setItem(STORE_KEY, JSON.stringify([...visible])); } catch {}
+}
+
+let visible = loadVisible();
+
+function applyVisibility(){
+  let shown = 0;
+  for (const m of MODS){
+    const card = document.querySelector('[data-mod="' + m.id + '"]');
+    if (card) card.hidden = !visible.has(m.id);
+    if (visible.has(m.id)) shown++;
+  }
+  $('empty').hidden = shown > 0;
+  document.body.classList.toggle('all-hidden', shown === 0);
+  renderAll();
+  requestAnimationFrame(sizeCanvas);
+}
+
+function buildSettings(){
+  const box = $('toggles');
+  box.textContent = '';
+  for (const m of MODS){
+    const row = document.createElement('label');
+    row.className = 'sw';
+
+    const text = document.createElement('span');
+    const title = document.createElement('b');
+    title.textContent = m.name;
+    const desc = document.createElement('small');
+    desc.textContent = m.desc;
+    text.append(title, desc);
+
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = visible.has(m.id);
+    input.addEventListener('change', () => {
+      if (input.checked) visible.add(m.id); else visible.delete(m.id);
+      saveVisible();
+      applyVisibility();
+    });
+
+    row.append(text, input);
+    box.append(row);
+  }
+}
+
+function openCfg(){ buildSettings(); $('sheet').classList.add('open'); }
+function closeCfg(){ $('sheet').classList.remove('open'); }
+function showAll(){ visible = new Set(ALL); saveVisible(); applyVisibility(); buildSettings(); }
+function resetCfg(){
+  try { localStorage.removeItem(STORE_KEY); } catch {}
+  visible = new Set(ALL);
+  saveVisible();
+  applyVisibility();
+  buildSettings();
+}
+
+/* ------------------------------------------------------------------ */
+/*  Formato                                                            */
+/* ------------------------------------------------------------------ */
+const isNum = (v) => typeof v === 'number' && isFinite(v);
+const tempText = (v) => (isNum(v) && v > 0 ? v.toFixed(1) + ' °C' : '--');
+const clockText = (v) => {
+  if (!isNum(v) || v <= 0) return '--';
+  return v >= 1000 ? (v / 1000).toFixed(2) + ' GHz' : Math.round(v) + ' MHz';
+};
+function rateText(kb){
+  if (!isNum(kb) || kb < 0) return '--';
+  if (kb >= 1024) return (kb / 1024).toFixed(1) + ' MB/s';
+  return (kb >= 100 ? Math.round(kb) : kb.toFixed(1)) + ' KB/s';
+}
+
+/* Temperature classification */
+function tempClass(temp){
+  if (!isNum(temp) || temp <= 0) return 'cool';
+  if (temp >= 80) return 'hot';
+  if (temp >= 65) return 'warm';
+  return 'cool';
+}
+function fpsClass(fps){
+  if (!isNum(fps) || fps <= 0) return '';
+  if (fps < 30) return 'low';
+  if (fps < 60) return 'mid';
+  return '';
+}
+
+/* Force percentage text to white */
+function setPctWhite(id){
+  const el = $(id);
+  if (el) el.style.color = '#fff';
+}
+
+/* ------------------------------------------------------------------ */
+/*  Conexión flotante                                                  */
+/* ------------------------------------------------------------------ */
+const floatEl = $('connFloat');
+const floatDot = $('floatDot');
+const floatText = $('floatText');
+
+function setFloatStatus(kind, text){
+  floatDot.className = 'dot' + (kind === 'ok' ? ' ok' : kind === 'warn' ? ' warn' : ' bad');
+  floatText.textContent = text;
+  floatEl.classList.remove('hidden');
+  clearTimeout(floatEl.hideTimer);
+  floatEl.hideTimer = setTimeout(() => floatEl.classList.add('hidden'), 3000);
+}
+
+/* ------------------------------------------------------------------ */
+/*  Ajustes - triple tap en esquina sup. izq.                          */
+/* ------------------------------------------------------------------ */
+let tapCount = 0;
+let tapTimer = 0;
+$('cfgTrigger').addEventListener('click', () => {
+  tapCount++;
+  if (tapCount === 1) tapTimer = setTimeout(() => tapCount = 0, 400);
+  if (tapCount >= 3){ clearTimeout(tapTimer); tapCount = 0; openCfg(); }
+});
+
+/* ------------------------------------------------------------------ */
+/*  Pintado                                                            */
+/* ------------------------------------------------------------------ */
+let last = null;
+
+function setRing(id, pct){
+  const el = $(id);
+  if (!el) return;
+  const value = isNum(pct) ? Math.max(0, Math.min(100, pct)) : 0;
+  el.style.strokeDashoffset = CIRC - (value / 100) * CIRC;
+}
+
+function setGaugeTempClass(gaugeId, temp){
+  const gauge = $(gaugeId);
+  if (!gauge) return;
+  const cls = tempClass(temp);
+  gauge.classList.remove('hot', 'warm', 'cool');
+  gauge.classList.add(cls);
+}
+
+function setTempLabel(labelId, temp){
+  const label = $(labelId);
+  if (!label) return;
+  label.textContent = tempText(temp);
+  const cls = tempClass(temp);
+  label.classList.remove('hot', 'warm', 'cool');
+  label.classList.add(cls);
+}
+
+function renderAll(){
+  const hw = last && last.hw ? last.hw : null;
+  const rt = last && last.rtss ? last.rtss : null;
+
+  if (visible.has('cpu')){
+    setRing('cpuRing', hw ? hw.cpuLoad : 0);
+    $('cpuLoad').textContent = hw && isNum(hw.cpuLoad) ? Math.round(hw.cpuLoad) + '%' : '--';
+    setPctWhite('cpuLoad');
+    setTempLabel('cpuTemp', hw ? hw.cpuTemp : 0);
+    setGaugeTempClass('cpuGauge', hw ? hw.cpuTemp : 0);
+    $('cpuClock').textContent = clockText(hw ? hw.cpuClock : 0);
+    $('cpuClock').classList.toggle('off', !(hw && hw.cpuClock > 0));
+  }
+
+  if (visible.has('gpu')){
+    const used = hw ? hw.vramUsed : 0;
+    const total = hw ? hw.vramTotal : 0;
+    const hasVram = isNum(used) && isNum(total) && total > 0;
+
+    setRing('gpuRing', hw ? hw.gpuLoad : 0);
+    $('gpuLoad').textContent = hw && isNum(hw.gpuLoad) ? Math.round(hw.gpuLoad) + '%' : '--';
+    setPctWhite('gpuLoad');
+    setTempLabel('gpuTemp', hw ? hw.gpuTemp : 0);
+    setGaugeTempClass('gpuGauge', hw ? hw.gpuTemp : 0);
+
+    if (hasVram){
+      const pct = Math.round((used / total) * 100);
+      $('gpuVramPct').textContent = pct + '%';
+      $('gpuVramPct').classList.remove('off');
+      setPctWhite('gpuVramPct');
+    } else {
+      $('gpuVramPct').textContent = '--%';
+      $('gpuVramPct').classList.add('off');
+    }
+  }
+
+  if (visible.has('fps')){
+    const fps = rt && isNum(rt.fps) ? rt.fps : 0;
+    const playing = fps > 0;
+    const app = rt && rt.activeApp ? rt.activeApp : 'RTSS OFF';
+
+    $('appTag').textContent = app.length > 20 ? app.slice(0, 19) + '…' : app;
+    $('appTag').className = 'tag ' + (playing ? 'green' : 'off');
+    const fpsEl = $('fpsVal');
+    fpsEl.textContent = playing ? Math.round(fps) : '--';
+    fpsEl.className = 'fps ' + fpsClass(fps);
+    $('ftVal').textContent = playing && isNum(rt.frameTimeMs) ? rt.frameTimeMs.toFixed(1) + ' ms' : '-- ms';
+    drawChart();
+  }
+
+  if (visible.has('ram')){
+    const used = hw ? hw.ramUsed : 0;
+    const total = hw ? hw.ramTotal : 0;
+    const ok = isNum(used) && isNum(total) && total > 0;
+    const pct = ok ? Math.min(100, Math.max(0, (used / total) * 100)) : 0;
+
+    $('ramPct').textContent = ok ? Math.round(pct) + '%' : '--';
+    setPctWhite('ramPct');
+    $('ramText').textContent = ok ? used.toFixed(1) + ' / ' + total.toFixed(1) + ' GB' : '-- / -- GB';
+    $('ramText').classList.toggle('off', !ok);
+    $('ramBar').style.width = pct + '%';
+    $('ramBar').classList.remove('warn', 'hot');
+    if (pct >= 90) $('ramBar').classList.add('hot');
+    else if (pct >= 75) $('ramBar').classList.add('warn');
+  }
+
+  if (visible.has('vram')){
+    const used = hw ? hw.virtualUsed : 0;
+    const total = hw ? hw.virtualTotal : 0;
+    const ok = isNum(used) && isNum(total) && total > 0;
+    const pct = ok ? Math.min(100, Math.max(0, (used / total) * 100)) : 0;
+
+    $('virtPct').textContent = ok ? Math.round(pct) + '%' : '--';
+    setPctWhite('virtPct');
+    $('virtText').textContent = ok ? used.toFixed(1) + ' / ' + total.toFixed(1) + ' GB' : '-- / -- GB';
+    $('virtText').classList.toggle('off', !ok);
+    $('virtBar').style.width = pct + '%';
+    $('virtBar').classList.remove('warn', 'hot');
+    if (pct >= 90) $('virtBar').classList.add('hot');
+    else if (pct >= 75) $('virtBar').classList.add('warn');
+  }
+
+  if (visible.has('net')){
+    $('netDown').textContent = rateText(hw ? hw.netDownKBs : NaN);
+    $('netUp').textContent = rateText(hw ? hw.netUpKBs : NaN);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Gráfica de FPS                                                     */
+/* ------------------------------------------------------------------ */
+const hist = new Array(60).fill(0);
+const canvas = $('fpsChart');
+const ctx = canvas.getContext('2d');
+let cssW = 300, cssH = 70;
+
+function sizeCanvas(){
+  if (!canvas || canvas.offsetParent === null) return;
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width < 20 || rect.height < 20) return;
+
+  cssW = Math.round(rect.width);
+  cssH = Math.round(rect.height);
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+
+  canvas.width = Math.round(cssW * dpr);
+  canvas.height = Math.round(cssH * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawChart();
+}
+
+function drawChart(){
+  if (!cssW || !cssH) return;
+  ctx.clearRect(0, 0, cssW, cssH);
+
+  const peak = Math.max(60, ...hist);
+  const top = Math.max(60, Math.ceil(peak / 30) * 30);
+
+  ctx.strokeStyle = 'rgba(255,255,255,.055)';
+  ctx.lineWidth = 1;
+  for (let i = 1; i <= 2; i++){
+    const y = (cssH / 3) * i;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cssW, y); ctx.stroke();
+  }
+
+  const point = (i) => ({
+    x: (i / (hist.length - 1)) * cssW,
+    y: cssH - (Math.min(hist[i], top) / top) * (cssH - 10) - 5
+  });
+
+  const gradient = ctx.createLinearGradient(0, 0, 0, cssH);
+  gradient.addColorStop(0, 'rgba(5,255,161,.30)');
+  gradient.addColorStop(1, 'rgba(5,255,161,0)');
+
+  ctx.beginPath();
+  ctx.moveTo(0, cssH);
+  for (let i = 0; i < hist.length; i++){ const p = point(i); ctx.lineTo(p.x, p.y); }
+  ctx.lineTo(cssW, cssH);
+  ctx.closePath();
+  ctx.fillStyle = gradient;
+  ctx.fill();
+
+  ctx.beginPath();
+  for (let i = 0; i < hist.length; i++){
+    const p = point(i);
+    i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y);
+  }
+  ctx.strokeStyle = '#05ffa1';
+  ctx.lineWidth = 2;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(107,122,144,.85)';
+  ctx.font = '10px system-ui, sans-serif';
+  ctx.fillText(top + ' fps', 4, 11);
+}
+
+/* ------------------------------------------------------------------ */
+/*  Conexión WebSocket                                                 */
+/* ------------------------------------------------------------------ */
+let socket = null;
+let connected = false;
+let retryMs = 800;
+let reconnectTimer = 0;
+let lastRx = 0;
+
+function connect(){
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  let s;
+  try { s = new WebSocket(proto + '://' + location.host + '/ws'); }
+  catch { scheduleReconnect(); return; }
+
+  socket = s;
+
+  s.onopen = () => {
+    connected = true;
+    retryMs = 800;
+    lastRx = Date.now();
+    setFloatStatus('ok', 'CONECTADO');
+  };
+
+  s.onmessage = (event) => {
+    let data;
+    try { data = JSON.parse(event.data); } catch { return; }
+
+    lastRx = Date.now();
+    last = data;
+
+    if (data.rtss && isNum(data.rtss.fps)){
+      hist.push(data.rtss.fps > 0 ? data.rtss.fps : 0);
+      hist.shift();
+    }
+
+    renderAll();
+    drawChart();
+
+    if (isNum(data.t)){
+      // No clock in header anymore, but keep for potential future use
+    }
+  };
+
+  s.onclose = () => {
+    connected = false;
+    scheduleReconnect();
+  };
+
+  s.onerror = () => { try { s.close(); } catch {} };
+}
+
+function scheduleReconnect(){
+  clearTimeout(reconnectTimer);
+  setFloatStatus('warn', 'RECONECTANDO…');
+  reconnectTimer = setTimeout(connect, retryMs);
+  retryMs = Math.min(Math.round(retryMs * 1.6), 5000);
+}
+
+setInterval(() => {
+  if (!connected) return;
+  if (Date.now() - lastRx > 4000) setFloatStatus('warn', 'SIN DATOS');
+  else setFloatStatus('ok', 'CONECTADO');
+}, 1000);
+
+/* ------------------------------------------------------------------ */
+/*  Arranque                                                           */
+/* ------------------------------------------------------------------ */
+document.querySelectorAll('.ring-val').forEach(el => { el.style.strokeDasharray = CIRC; });
+
+applyVisibility();
+connect();
+sizeCanvas();
+
+window.addEventListener('resize', () => requestAnimationFrame(sizeCanvas));
+window.addEventListener('orientationchange', () => setTimeout(sizeCanvas, 150));
+if ('ResizeObserver' in window) new ResizeObserver(() => sizeCanvas()).observe($('grid'));
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+</script>
+</body>
+</html>
