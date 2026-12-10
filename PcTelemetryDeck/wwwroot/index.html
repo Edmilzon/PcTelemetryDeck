@@ -8,6 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="PC HUD" />
 <link rel="manifest" href="/manifest.json" />
 <link rel="apple-touch-icon" href="/icon-192.png" />
 <link rel="icon" href="/favicon.png" type="image/png" sizes="192x192" />
@@ -71,6 +72,7 @@
   }
   .conn-actions{ display:flex; gap:8px; margin-top:2px; }
   .conn-actions .btn{ flex:1; min-height:40px; padding:0 10px; font-size:11px; }
+  .conn-menu .btn.full{ width:100%; min-height:40px; font-size:11px; }
 
   /* ---------- botones ---------- */
   .btn{
@@ -220,6 +222,16 @@
   .sw input:checked::after{ left:22px; background:var(--cyan); box-shadow:0 0 10px var(--cyan); }
   .sheet-actions{ display:flex; gap:8px; margin-top:6px; }
   .sheet-actions .btn{ flex:1; min-height:42px; }
+  .install-steps{
+    margin:0; padding-left:20px; display:flex; flex-direction:column; gap:8px;
+    font-size:12.5px; line-height:1.5; color:var(--text);
+  }
+  .install-steps b{ color:var(--cyan); }
+  .install-note{
+    font-size:11.5px; line-height:1.5; color:var(--amber);
+    background:rgba(255,184,0,.08); border:1px solid rgba(255,184,0,.3);
+    border-radius:10px; padding:9px 11px;
+  }
   .sheet-actions .primary{ border-color:var(--cyan); color:#03181c; background:var(--cyan); }
 
   /* ---------- trigger invisible para ajustes (esquina sup. izq.) ---------- */
@@ -247,13 +259,8 @@
     .big{ font-size:clamp(18px, 5.8vw, 25px); }
     .sub{ font-size:11px; }
     .tag{ font-size:9px; padding:1px 6px; max-width:54%; }
-    /* la gráfica de FPS y la red necesitan el ancho completo */
-    .card[data-mod="fps"]{ grid-column:span 2; }
-    .card[data-mod="net"]{
-      grid-column:span 2; align-self:start;
-      display:grid; grid-template-columns:1fr 1fr; gap:4px 12px;
-    }
-    .card[data-mod="net"] .card-head{ grid-column:span 2; }
+    /* la gráfica de FPS ocupa el ancho completo y crece a lo alto */
+    .card[data-mod="fps"]{ grid-column:span 2; min-height:170px; }
     .fps{ font-size:clamp(30px, 10vw, 42px); }
     canvas{ height:auto; flex:1 1 auto; min-height:52px; }
     .net-line b{ font-size:clamp(15px, 4.6vw, 18px); }
@@ -265,13 +272,29 @@
     .gauge{ width:min(104px, 30vw); height:min(104px, 30vw); }
     .big{ font-size:17px; }
   }
+  /* ---------- celular girado (horizontal): 3 columnas, FPS alto ---------- */
   @media (max-height:520px) and (orientation:landscape){
-    .gauge{ width:106px; height:106px; }
-    .big{ font-size:22px; }
+    body{
+      padding:calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right))
+              calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
+    }
+    main{
+      grid-template-columns:repeat(3, minmax(0, 1fr));
+      grid-auto-rows:minmax(104px, 1fr);
+      align-content:stretch; gap:8px;
+      padding-top:26px; /* deja sitio a la píldora de conexión */
+    }
+    /* FPS ocupa las dos filas de la columna derecha: más alto y con la gráfica grande */
+    .card[data-mod="fps"]{ grid-row:span 2; }
+    .card{ padding:9px; gap:6px; border-radius:12px; }
+    .gauge{ width:min(104px, 22vw); height:min(104px, 22vw); }
+    .big{ font-size:20px; }
+    .sub{ font-size:11px; }
     .fps{ font-size:34px; }
-    canvas{ height:52px; }
-    .card{ padding:9px; gap:6px; }
+    canvas{ height:auto; flex:1 1 auto; min-height:60px; }
+    .net-line b{ font-size:15px; }
     .conn-float{ top:6px; right:6px; padding:4px 8px; font-size:10px; }
+    .conn-menu{ top:34px; right:6px; }
   }
   @media (min-width:900px){
     .sheet{ align-items:center; justify-content:center; }
@@ -298,6 +321,7 @@
     <button class="btn accent" id="menuCfg" type="button" role="menuitem">⚙ CONFIG</button>
     <button class="btn" id="menuFs" type="button" role="menuitem">⛶ PANTALLA</button>
   </div>
+  <button class="btn full" id="menuInstall" type="button" role="menuitem">⤓ INSTALAR APP</button>
 </div>
 
 <!-- Trigger invisible para ajustes (triple tap esquina sup. izq.) -->
@@ -351,15 +375,6 @@
     <div class="bar"><div id="ramBar" class="bar-fill"></div></div>
   </section>
 
-  <section class="card" data-mod="vram">
-    <div class="card-head"><span>MEMORIA VIRTUAL</span><span id="virtText" class="tag off">-- / -- GB</span></div>
-    <div class="big-line">
-      <span id="virtPct" class="big" style="color:var(--amber)">--</span>
-      <span class="sub">page file</span>
-    </div>
-    <div class="bar"><div id="virtBar" class="bar-fill"></div></div>
-  </section>
-
   <section class="card" data-mod="net">
     <div class="card-head"><span>RED</span><span class="tag">LAN</span></div>
     <div class="net-line"><span class="arw" style="color:var(--cyan)">▼</span><b id="netDown">--</b><span class="lbl">bajada</span></div>
@@ -367,6 +382,21 @@
   </section>
 
 </main>
+
+<div id="installSheet" class="sheet" onclick="if(event.target===this)closeInstall()">
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-label="Instalar la app">
+    <div class="sheet-head">
+      <b>INSTALAR LA APP</b>
+      <button class="btn" onclick="closeInstall()" aria-label="Cerrar">✕</button>
+    </div>
+    <p class="sheet-hint" id="installLead">Añádela a la pantalla de inicio y se abrirá a pantalla completa, sin barra del navegador.</p>
+    <ol class="install-steps" id="installSteps"></ol>
+    <p class="install-note" id="installNote" hidden></p>
+    <div class="sheet-actions">
+      <button class="btn primary" onclick="closeInstall()">ENTENDIDO</button>
+    </div>
+  </div>
+</div>
 
 <div id="empty" class="empty" hidden>
   <div style="font-size:28px">◫</div>
@@ -403,11 +433,10 @@ const MODS = [
   { id:'gpu', name:'GPU',  desc:'Carga, temperatura y VRAM %' },
   { id:'fps', name:'FPS',  desc:'RTSS: FPS, frame time y gráfica' },
   { id:'ram', name:'RAM',  desc:'Memoria física en uso' },
-  { id:'vram', name:'VIRT', desc:'Memoria virtual (page file)' },
   { id:'net', name:'RED',  desc:'Descarga y subida' }
 ];
 const ALL = MODS.map(m => m.id);
-const STORE_KEY = 'pctd.modules.v2';
+const STORE_KEY = 'pctd.modules.v3';
 
 function loadVisible(){
   try{
@@ -563,6 +592,84 @@ $('menuFs').addEventListener('click', async () => {
   } catch { /* iPhone no permite pantalla completa */ }
 });
 
+/* ------------------------------------------------------------------ */
+/*  Instalar como app (PWA)                                            */
+/* ------------------------------------------------------------------ */
+let installPrompt = null;
+
+function isStandalone(){
+  const modes = '(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)';
+  return (window.matchMedia && window.matchMedia(modes).matches) || window.navigator.standalone === true;
+}
+
+function isIOS(){
+  return /iPad|iPhone|iPod/.test(navigator.userAgent)
+      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+function openInstall(){
+  setMenuOpen(false);
+
+  const android = /Android/i.test(navigator.userAgent);
+  const steps = $('installSteps');
+  steps.textContent = '';
+  const add = (html) => {
+    const li = document.createElement('li');
+    li.innerHTML = html;
+    steps.append(li);
+  };
+
+  if (isIOS()) add('Toca <b>Compartir</b> (el cuadro con la flecha) en la barra de abajo.');
+  else if (android) add('Toca el menú <b>⋮</b> de Chrome, arriba a la derecha.');
+  else add('En la barra de direcciones, toca el icono <b>⤓</b> o el menú <b>⋮</b>.');
+
+  if (android) add('Elige <b>Instalar aplicación</b> o <b>Añadir a pantalla de inicio</b>.');
+  else if (isIOS()) add('Elige <b>Añadir a pantalla de inicio</b>.');
+  else add('Elige <b>Instalar PC Telemetry Deck</b>.');
+
+  add('Confirma y listo: se abre como app, sin barra del navegador.');
+
+  const note = $('installNote');
+  if (window.isSecureContext){
+    note.hidden = true;
+  } else {
+    note.hidden = false;
+    note.textContent = android
+      ? 'Aviso: Chrome en Android solo instala desde HTTPS. Esta dirección es http://, así que primero hay que permitirla (README, sección Instalar en el móvil) o entrar por HTTPS.'
+      : 'Aviso: este navegador puede exigir HTTPS para instalar. Si no aparece la opción, revisa el README (sección Instalar en el móvil).';
+  }
+
+  $('installSheet').classList.add('open');
+}
+
+function closeInstall(){ $('installSheet').classList.remove('open'); }
+
+$('menuInstall').addEventListener('click', async () => {
+  if (installPrompt){
+    setMenuOpen(false);
+    const prompt = installPrompt;
+    installPrompt = null;
+    prompt.prompt();
+    try { await prompt.userChoice; } catch {}
+    $('menuInstall').hidden = isStandalone();
+    return;
+  }
+  openInstall();
+});
+
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault();
+  installPrompt = event;
+  $('menuInstall').hidden = false;
+});
+
+window.addEventListener('appinstalled', () => {
+  installPrompt = null;
+  $('menuInstall').hidden = true;
+});
+
+if (isStandalone()) $('menuInstall').hidden = true;
+
 document.addEventListener('click', (event) => {
   if (!menuOpen) return;
   if (menuEl.contains(event.target) || floatEl.contains(event.target)) return;
@@ -572,6 +679,7 @@ document.addEventListener('click', (event) => {
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && menuOpen) setMenuOpen(false);
   if (event.key === 'Escape' && $('sheet').classList.contains('open')) closeCfg();
+  if (event.key === 'Escape' && $('installSheet').classList.contains('open')) closeInstall();
 });
 
 /* ------------------------------------------------------------------ */
@@ -678,22 +786,6 @@ function renderAll(){
     $('ramBar').classList.remove('warn', 'hot');
     if (pct >= 90) $('ramBar').classList.add('hot');
     else if (pct >= 75) $('ramBar').classList.add('warn');
-  }
-
-  if (visible.has('vram')){
-    const used = hw ? hw.virtualUsed : 0;
-    const total = hw ? hw.virtualTotal : 0;
-    const ok = isNum(used) && isNum(total) && total > 0;
-    const pct = ok ? Math.min(100, Math.max(0, (used / total) * 100)) : 0;
-
-    $('virtPct').textContent = ok ? Math.round(pct) + '%' : '--';
-    setPctWhite('virtPct');
-    $('virtText').textContent = ok ? used.toFixed(1) + ' / ' + total.toFixed(1) + ' GB' : '-- / -- GB';
-    $('virtText').classList.toggle('off', !ok);
-    $('virtBar').style.width = pct + '%';
-    $('virtBar').classList.remove('warn', 'hot');
-    if (pct >= 90) $('virtBar').classList.add('hot');
-    else if (pct >= 75) $('virtBar').classList.add('warn');
   }
 
   if (visible.has('net')){

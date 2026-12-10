@@ -41,6 +41,36 @@ la red local y envía los datos por WebSocket cada 500 ms.
 La primera vez Windows puede preguntar por el firewall: el programa ya intenta
 crear la regla. Si el móvil no conecta, revisa la sección de problemas.
 
+### Instalar en el móvil (como app)
+
+El panel se puede instalar como app: queda un icono en la pantalla de inicio y se
+abre a pantalla completa, sin la barra del navegador.
+
+**iPhone / iPad (Safari):** funciona siempre, sin tocar nada.
+
+1. Abre el panel en Safari.
+2. Toca **Compartir** (el cuadro con la flecha).
+3. Elige **Añadir a pantalla de inicio**.
+
+**Android (Chrome):** Chrome solo deja instalar desde `https://` o `localhost`, y
+el panel se sirve por `http://`. Para que aparezca la opción hay que marcar esta
+dirección como segura una vez:
+
+1. En Chrome abre `chrome://flags/#unsafely-treat-insecure-origin-as-secure`.
+2. Escribe la dirección del panel con su puerto, por ejemplo
+   `http://192.168.1.50:8080`.
+3. Pon el flag en **Enabled** y pulsa **Relaunch**.
+4. Entra otra vez en el panel y toca la píldora **CONECTADO** → **⤓ INSTALAR APP**.
+
+El mismo botón está en el menú de Chrome: **⋮ → Instalar aplicación** (o
+**Añadir a pantalla de inicio** si no aparece la primera).
+
+Con **Samsung Internet** en un Samsung: menú → **Añadir página a** → **Pantalla de
+inicio**.
+
+Si más adelante quieres instalarlo sin tocar flags, hay que servir el panel por
+HTTPS con un certificado válido (por ejemplo un túnel de Cloudflare o similares).
+
 ### Anclar a la barra de tareas
 
 Ejecuta una vez:
@@ -64,7 +94,7 @@ Al abrirlo pedirá administrador otra vez: es necesario para los sensores.
 - **Píldora de conexión** (arriba a la derecha, `CONECTADO`): al tocarla se abre
   un menú con el servidor, el estado del enlace, la hora de la última lectura y
   dos botones: **⚙ CONFIG** y **⛶ PANTALLA**.
-- **⚙ CONFIG**: muestra u oculta CPU, GPU, FPS, RAM, memoria virtual y RED. La
+- **⚙ CONFIG**: muestra u oculta CPU, GPU, FPS, RAM y RED. La
   selección queda guardada en `localStorage` de ese móvil, así que cada
   dispositivo puede tener la suya. También se abre con triple toque en la esquina
   superior izquierda.
@@ -74,7 +104,8 @@ Al abrirlo pedirá administrador otra vez: es necesario para los sensores.
   Alternativa: subir el tiempo de bloqueo de pantalla en Ajustes del móvil.
 
 En el móvil el panel usa dos columnas: CPU y GPU arriba, la gráfica de FPS a
-ancho completo y las barras debajo.
+ancho completo y RAM junto a RED debajo. Con el celular girado usa tres columnas
+y la tarjeta de FPS ocupa las dos filas de la derecha, con la gráfica más alta.
 
 ## FPS (RTSS)
 

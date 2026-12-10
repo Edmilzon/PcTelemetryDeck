@@ -14,6 +14,7 @@ public static class RtssReader
     private const uint Signature = 0x52545353; // "RTSS"
     private const int MaxStaleMs = 2000;
     private const int MinEntrySize = 284;      // hasta dwFrameTime (280 + 4)
+    private const int MaxEntrySize = 65536;    // RTSS 7.x usa 12416: no rechazarlo
     private const int MaxEntries = 256;
 
     private static readonly object Gate = new();
@@ -59,7 +60,7 @@ public static class RtssReader
             uint arraySize = view.ReadUInt32(16);
 
             // Validación defensiva: offsets absurdos = versión distinta de RTSS.
-            if (entrySize < MinEntrySize || entrySize > 8192 || arraySize is 0 or > MaxEntries)
+            if (entrySize < MinEntrySize || entrySize > MaxEntrySize || arraySize is 0 or > MaxEntries)
                 return new RtssSnapshot(0, 0, "IDLE");
 
             // Los límites se comparan con el tamaño real del mapping: restar 280
@@ -95,7 +96,13 @@ public static class RtssReader
                 float fps = 1000.0f * frames / elapsed;
                 if (!float.IsFinite(fps) || fps <= 0 || fps > 2000) continue;
 
-                float frameTime = frameTimeUs > 0 ? frameTimeUs / 1000.0f : 1000.0f / fps;
+                // dwFrameTime es el último fotograma, no la media de la ventana:
+                // solo se usa si concuerda con los FPS medidos.
+                float derived = 1000.0f / fps;
+                float reported = frameTimeUs / 1000.0f;
+                float frameTime = reported > 0 && MathF.Abs(reported - derived) <= derived * 0.3f
+                    ? reported
+                    : derived;
                 if (!float.IsFinite(frameTime) || frameTime > 5000) continue;
 
                 view.ReadArray(offset + 4, nameBuffer, 0, nameBuffer.Length);
